@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}用户列表 — 校园二手交易平台{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header bg-success text-white">
+    <i class="bi bi-people me-2"></i>用户列表 ({{ users|length }} 条)
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>用户 ID</th>
+            <th>用户名</th>
+            <th>手机号</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td><span class="badge bg-secondary">{{ u.user_id }}</span></td>
+            <td><i class="bi bi-person-circle me-1 text-success"></i>{{ u.user_name }}</td>
+            <td><i class="bi bi-phone me-1 text-muted"></i>{{ u.phone }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="text-center text-muted py-3">暂无用户数据</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-info mt-3 small">
+  <i class="bi bi-shield-lock me-1"></i>
+  <strong>安全说明：</strong>用户列表为只读展示，普通访客无法修改或删除用户数据。
+  管理员操作需通过后台身份验证。
+</div>
+{% endblock %}

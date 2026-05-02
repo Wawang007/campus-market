@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}订单列表 — 校园二手交易平台{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header bg-warning text-dark">
+    <i class="bi bi-receipt me-2"></i>订单列表 (共 {{ orders|length }} 笔)
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>订单 ID</th>
+            <th>商品 ID</th>
+            <th>商品名称</th>
+            <th>买家 ID</th>
+            <th>买家姓名</th>
+            <th>订单日期</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+          <tr>
+            <td><span class="badge bg-warning text-dark">{{ o.order_id }}</span></td>
+            <td><span class="badge bg-secondary">{{ o.item_id }}</span></td>
+            <td><i class="bi bi-box-seam me-1 text-primary"></i>{{ o.item_name }}</td>
+            <td><span class="badge bg-info text-dark">{{ o.buyer_id }}</span></td>
+            <td><i class="bi bi-person me-1"></i>{{ o.buyer_name }}</td>
+            <td><i class="bi bi-calendar3 me-1 text-muted"></i>{{ o.order_date }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">暂无订单记录</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-secondary mt-3 small">
+  <i class="bi bi-info-circle me-1"></i>
+  订单由"购买"操作自动生成，每件商品最多只能出现一次（<code>item_id UNIQUE</code>约束）。
+</div>
+{% endblock %}

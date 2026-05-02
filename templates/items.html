@@ -1,0 +1,479 @@
+{% extends "base.html" %}
+{% block title %}商品管理 — 校园二手交易平台{% endblock %}
+
+{% block content %}
+
+{# ── Query Result Banner ── #}
+{% if query_results is not none %}
+<div class="card mb-4 query-result">
+  <div class="card-header d-flex justify-content-between align-items-center" style="background:#fff3cd;">
+    <span><i class="bi bi-table me-2 text-warning"></i><strong>{{ query_title }}</strong>
+      &nbsp;<span class="badge bg-secondary">{{ query_results|length }} 条</span></span>
+    <a href="{{ url_for('items') }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-x-lg me-1"></i>清除结果
+    </a>
+  </div>
+  <div class="card-body p-0">
+    {% if query_results %}
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            {% for col in query_columns %}
+            <th>{{ col }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in query_results %}
+          <tr>
+            {% for col in query_columns %}
+            <td>
+              {% set val = row[col] %}
+              {% if col == 'status' %}
+                <span class="badge {% if val == 1 %}badge-sold{% else %}badge-unsold{% endif %}">
+                  {{ '已售出' if val == 1 else '未售出' }}
+                </span>
+              {% elif col == 'price' %}
+                ¥ {{ val }}
+              {% else %}
+                {{ val }}
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-3">无符合条件的数据</div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="accordion" id="mainAccordion">
+
+  {# ═══════════════════════════════════════════════════
+     SECTION 1 — All Items Table
+  ══════════════════════════════════════════════════ #}
+  <div class="accordion-item mb-2 card">
+    <h2 class="accordion-header">
+      <button class="accordion-button" type="button"
+              data-bs-toggle="collapse" data-bs-target="#sec1">
+        <i class="bi bi-list-ul me-2 text-primary"></i>
+        全部商品列表
+        <span class="badge bg-primary ms-2">{{ items|length }}</span>
+      </button>
+    </h2>
+    <div id="sec1" class="accordion-collapse collapse show">
+      <div class="accordion-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>商品ID</th><th>商品名</th><th>分类</th>
+                <th>价格</th><th>状态</th><th>卖家</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for it in items %}
+              <tr>
+                <td><span class="badge bg-secondary">{{ it.item_id }}</span></td>
+                <td>{{ it.item_name }}</td>
+                <td><span class="badge bg-light text-dark border">{{ it.category }}</span></td>
+                <td>¥ {{ it.price }}</td>
+                <td>
+                  {% if it.status == 1 %}
+                    <span class="badge badge-sold">已售出</span>
+                  {% else %}
+                    <span class="badge badge-unsold">在售</span>
+                  {% endif %}
+                </td>
+                <td>{{ it.seller_name }} <small class="text-muted">({{ it.seller_id }})</small></td>
+                <td>
+                  {# Buy button for unsold items #}
+                  {% if it.status == 0 %}
+                  <button class="btn btn-sm btn-primary btn-buy"
+                          data-bs-toggle="modal"
+                          data-bs-target="#buyModal"
+                          data-item-id="{{ it.item_id }}"
+                          data-item-name="{{ it.item_name }}"
+                          data-item-seller="{{ it.seller_id }}">
+                    <i class="bi bi-cart-plus me-1"></i>购买
+                  </button>
+                  {% else %}
+                  <span class="text-muted small">—</span>
+                  {% endif %}
+
+                  {# Delete button for unsold items #}
+                  {% if it.status == 0 %}
+                  <form action="{{ url_for('delete_item', item_id=it.item_id) }}"
+                        method="post" class="d-inline"
+                        onsubmit="return confirm('确定删除商品 {{ it.item_id }} 吗？')">
+                    <button class="btn btn-sm btn-outline-danger btn-buy ms-1">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ═══════════════════════════════════════════════════
+     SECTION 2 — Data Operations
+  ══════════════════════════════════════════════════ #}
+  <div class="accordion-item mb-2 card">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#sec2">
+        <i class="bi bi-pencil-square me-2 text-warning"></i>数据操作（增 / 改价 / 删）
+      </button>
+    </h2>
+    <div id="sec2" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <div class="row g-4">
+
+          {# Add item #}
+          <div class="col-md-6">
+            <div class="card border-success h-100">
+              <div class="card-header bg-success text-white small">
+                <i class="bi bi-plus-circle me-1"></i>插入新商品
+              </div>
+              <div class="card-body">
+                <form action="{{ url_for('add_item') }}" method="post">
+                  <div class="row g-2">
+                    <div class="col-6">
+                      <label class="form-label small fw-bold">商品ID</label>
+                      <input class="form-control form-control-sm" name="item_id"
+                             placeholder="如 i006" value="i006" required />
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small fw-bold">商品名</label>
+                      <input class="form-control form-control-sm" name="item_name"
+                             placeholder="如 Wireless Mouse" value="Wireless Mouse" required />
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small fw-bold">分类</label>
+                      <input class="form-control form-control-sm" name="category"
+                             placeholder="Electronics" value="Electronics" required />
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small fw-bold">价格</label>
+                      <input class="form-control form-control-sm" name="price"
+                             type="number" step="0.01" min="0"
+                             placeholder="60" value="60" required />
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label small fw-bold">卖家ID</label>
+                      <select class="form-select form-select-sm" name="seller_id" required>
+                        {% for u in all_users %}
+                        <option value="{{ u.user_id }}"
+                          {% if u.user_id == 'u002' %}selected{% endif %}>
+                          {{ u.user_id }} — {{ u.user_name }}
+                        </option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="col-12 mt-1">
+                      <button class="btn btn-success btn-sm w-100" type="submit">
+                        <i class="bi bi-plus-circle me-1"></i>插入商品
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          {# Update price #}
+          <div class="col-md-6">
+            <div class="card border-warning h-100">
+              <div class="card-header bg-warning text-dark small">
+                <i class="bi bi-pencil me-1"></i>修改商品价格
+              </div>
+              <div class="card-body">
+                <form action="{{ url_for('update_price') }}" method="post">
+                  <div class="mb-3">
+                    <label class="form-label small fw-bold">选择商品</label>
+                    <select class="form-select form-select-sm" name="item_id" required>
+                      {% for it in items %}
+                      <option value="{{ it.item_id }}"
+                        {% if it.item_id == 'i001' %}selected{% endif %}>
+                        {{ it.item_id }} — {{ it.item_name }}（¥ {{ it.price }}）
+                      </option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label small fw-bold">新价格（元）</label>
+                    <input class="form-control form-control-sm" name="new_price"
+                           type="number" step="0.01" min="0" value="180" required />
+                  </div>
+                  <button class="btn btn-warning btn-sm w-100" type="submit">
+                    <i class="bi bi-pencil me-1"></i>更新价格
+                  </button>
+                </form>
+
+                <hr class="my-3" />
+                <div class="small text-muted">
+                  <i class="bi bi-shield-lock me-1"></i>
+                  <strong>安全说明：</strong>删除功能仅对未售出商品可用，
+                  已售商品受状态约束保护，防止误删关联订单数据。
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ═══════════════════════════════════════════════════
+     SECTION 3 — Basic Queries
+  ══════════════════════════════════════════════════ #}
+  <div class="accordion-item mb-2 card">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#sec3">
+        <i class="bi bi-search me-2 text-info"></i>基本查询
+      </button>
+    </h2>
+    <div id="sec3" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <p class="text-muted small mb-3">点击下方按钮，查询结果将显示在页面顶部。</p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('items', query='unsold') }}"
+             class="btn btn-outline-success {% if query_type=='unsold' %}active{% endif %}">
+            <i class="bi bi-check-circle me-1"></i>未售出商品 (status=0)
+          </a>
+          <a href="{{ url_for('items', query='price_gt30') }}"
+             class="btn btn-outline-primary {% if query_type=='price_gt30' %}active{% endif %}">
+            <i class="bi bi-currency-yen me-1"></i>价格 &gt; 30
+          </a>
+          <a href="{{ url_for('items', query='daily_goods') }}"
+             class="btn btn-outline-info {% if query_type=='daily_goods' %}active{% endif %}">
+            <i class="bi bi-bag me-1"></i>DailyGoods 类商品
+          </a>
+          <a href="{{ url_for('items', query='u001_items') }}"
+             class="btn btn-outline-secondary {% if query_type=='u001_items' %}active{% endif %}">
+            <i class="bi bi-person me-1"></i>u001 发布的商品
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ═══════════════════════════════════════════════════
+     SECTION 4 — JOIN Queries
+  ══════════════════════════════════════════════════ #}
+  <div class="accordion-item mb-2 card">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#sec4">
+        <i class="bi bi-diagram-3 me-2 text-danger"></i>连接查询（JOIN）
+      </button>
+    </h2>
+    <div id="sec4" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <p class="text-muted small mb-3">多表 JOIN 查询，结果显示在页面顶部。</p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('items', query='sold_with_buyer') }}"
+             class="btn btn-outline-danger {% if query_type=='sold_with_buyer' %}active{% endif %}">
+            <i class="bi bi-people me-1"></i>已售商品 + 买家姓名
+          </a>
+          <a href="{{ url_for('items', query='order_detail') }}"
+             class="btn btn-outline-warning {% if query_type=='order_detail' %}active{% endif %}">
+            <i class="bi bi-receipt me-1"></i>订单详情（商品+买家+日期）
+          </a>
+          <a href="{{ url_for('items', query='u001_sold_check') }}"
+             class="btn btn-outline-dark {% if query_type=='u001_sold_check' %}active{% endif %}">
+            <i class="bi bi-question-circle me-1"></i>u001 商品购买情况
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ═══════════════════════════════════════════════════
+     SECTION 5 — Aggregate & Group
+  ══════════════════════════════════════════════════ #}
+  <div class="accordion-item mb-2 card">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#sec5">
+        <i class="bi bi-bar-chart me-2 text-success"></i>聚合与分组统计
+      </button>
+    </h2>
+    <div id="sec5" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <div class="row g-3">
+          <div class="col-6 col-md-3">
+            <div class="card text-center p-3 border-primary">
+              <div class="fs-2 fw-bold text-primary">{{ total_count }}</div>
+              <div class="small text-muted">商品总数</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card text-center p-3 border-info">
+              <div class="fs-2 fw-bold text-info">¥ {{ avg_price }}</div>
+              <div class="small text-muted">平均价格</div>
+            </div>
+          </div>
+          {% if top_seller %}
+          <div class="col-12 col-md-6">
+            <div class="card text-center p-3 border-warning">
+              <div class="small text-muted mb-1">发布商品最多的用户</div>
+              <div class="fs-5 fw-bold text-warning">
+                {{ top_seller.user_name }}
+                <span class="badge bg-warning text-dark ms-1">{{ top_seller.seller_id }}</span>
+              </div>
+              <div class="small text-muted">共发布 {{ top_seller.cnt }} 件</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="mt-3">
+          <div class="section-title"><i class="bi bi-pie-chart me-1"></i>各类别商品数量</div>
+          <table class="table table-sm table-bordered" style="max-width:400px">
+            <thead>
+              <tr><th>分类</th><th>数量</th></tr>
+            </thead>
+            <tbody>
+              {% for row in by_category %}
+              <tr>
+                <td><span class="badge bg-light text-dark border">{{ row.category }}</span></td>
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="progress flex-grow-1" style="height:14px">
+                      <div class="progress-bar bg-primary"
+                           style="width:{{ (row.cnt / total_count * 100)|int }}%"></div>
+                    </div>
+                    <strong>{{ row.cnt }}</strong>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ═══════════════════════════════════════════════════
+     SECTION 6 — Views
+  ══════════════════════════════════════════════════ #}
+  <div class="accordion-item mb-2 card">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#sec6">
+        <i class="bi bi-eye me-2 text-purple" style="color:#6610f2"></i>视图查询
+      </button>
+    </h2>
+    <div id="sec6" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <p class="text-muted small mb-3">
+          数据库中已创建两个视图：<code>sold_items_view</code> 和 <code>unsold_items_view</code>。
+        </p>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <div class="card border p-2 small">
+              <code class="text-danger d-block mb-1">CREATE VIEW sold_items_view AS</code>
+              <code class="text-muted">
+                &nbsp;&nbsp;SELECT i.item_name, o.buyer_id<br/>
+                &nbsp;&nbsp;FROM item i<br/>
+                &nbsp;&nbsp;JOIN orders o ON i.item_id = o.item_id;
+              </code>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card border p-2 small">
+              <code class="text-danger d-block mb-1">CREATE VIEW unsold_items_view AS</code>
+              <code class="text-muted">
+                &nbsp;&nbsp;SELECT item_id, item_name, category, price<br/>
+                &nbsp;&nbsp;FROM item<br/>
+                &nbsp;&nbsp;WHERE status = 0;
+              </code>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('items', query='sold_view') }}"
+             class="btn btn-outline-danger {% if query_type=='sold_view' %}active{% endif %}">
+            <i class="bi bi-eye me-1"></i>查询 sold_items_view
+          </a>
+          <a href="{{ url_for('items', query='unsold_view') }}"
+             class="btn btn-outline-success {% if query_type=='unsold_view' %}active{% endif %}">
+            <i class="bi bi-eye me-1"></i>查询 unsold_items_view
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>{# end accordion #}
+
+
+{# ═══════════════════════════════════════════════════
+   Buy Modal
+══════════════════════════════════════════════════ #}
+<div class="modal fade" id="buyModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title"><i class="bi bi-cart-plus me-2"></i>购买商品</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="buyForm" method="post">
+        <div class="modal-body">
+          <p>商品：<strong id="modalItemName"></strong>
+             <span class="badge bg-secondary ms-1" id="modalItemId"></span></p>
+          <div class="mb-3">
+            <label class="form-label fw-bold">选择买家</label>
+            <select class="form-select" name="buyer_id" required>
+              {% for u in all_users %}
+              <option value="{{ u.user_id }}">{{ u.user_id }} — {{ u.user_name }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">买家不能是该商品的卖家。</div>
+          </div>
+          <div class="alert alert-warning small mb-0">
+            <i class="bi bi-shield-check me-1"></i>
+            购买操作使用数据库事务（BEGIN IMMEDIATE），
+            确保并发安全，防止同一商品被多次购买。
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-cart-check me-1"></i>确认购买
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Populate buy modal with item info
+  const buyModal = document.getElementById('buyModal');
+  buyModal.addEventListener('show.bs.modal', e => {
+    const btn = e.relatedTarget;
+    const itemId   = btn.dataset.itemId;
+    const itemName = btn.dataset.itemName;
+    document.getElementById('modalItemId').textContent   = itemId;
+    document.getElementById('modalItemName').textContent = itemName;
+    document.getElementById('buyForm').action = '/items/buy/' + itemId;
+  });
+</script>
+{% endblock %}
